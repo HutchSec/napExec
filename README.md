@@ -1,9 +1,5 @@
 # napExec
 
-![CI](https://github.com/OWNER/napexec/actions/workflows/ci.yml/badge.svg)
-
-> Replace `OWNER` in the badge URL above once you push to your repo.
-
 **A NetExec (`nxc`) automation orchestrator.** napExec runs a phased set of
 checks across every protocol, validates credentials *safely*, and aggregates
 **what actually worked** — valid logins, local-admin access, vulnerability
