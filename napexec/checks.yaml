@@ -1,0 +1,94 @@
+# napExec check plan.
+#
+# Phases run in order. Each check becomes:  nxc <protocol> <target> [auth] <args>
+#
+# Phase fields:
+#   name           identifier used with --phases
+#   description    human text
+#   requires_creds if true, the phase only runs when credentials are available
+#   active         if true, the phase ONLY runs when --active is passed
+#                  (loud / potentially disruptive checks live here)
+#
+# Check fields:
+#   id        unique id
+#   protocol  nxc protocol (smb, ldap, mssql, winrm, wmi, rdp, ssh, ftp, nfs, vnc, postgres)
+#   kind      login | enum | loot | vuln | dump | exec   (controls how output is parsed)
+#   args      extra nxc args (list). {outdir} is expanded to the report directory.
+#   note      optional reminder shown in verbose/dry-run
+
+phases:
+
+  - name: enum
+    description: Unauthenticated enumeration (safe, no credentials used)
+    requires_creds: false
+    active: false
+    checks:
+      - {id: smb_host, protocol: smb, kind: enum, args: []}
+      - {id: smb_null_shares, protocol: smb, kind: enum, args: ["-u", "", "-p", "", "--shares"]}
+      - {id: smb_null_users, protocol: smb, kind: enum, args: ["-u", "", "-p", "", "--users"]}
+      - {id: smb_guest_shares, protocol: smb, kind: enum, args: ["-u", "guest", "-p", "", "--shares"]}
+      - {id: smb_pass_pol, protocol: smb, kind: enum, args: ["-u", "", "-p", "", "--pass-pol"]}
+      - {id: smb_rid_brute, protocol: smb, kind: enum, args: ["-u", "guest", "-p", "", "--rid-brute", "6000"]}
+      - {id: smb_relay_list, protocol: smb, kind: enum, args: ["--gen-relay-list", "{outdir}/relay_targets.txt"],
+         note: "Hosts with SMB signing NOT required (relay candidates)."}
+      - {id: ldap_anon_users, protocol: ldap, kind: enum, args: ["-u", "", "-p", "", "--users"]}
+      - {id: ldap_asreproast_nopreauth, protocol: ldap, kind: loot,
+         args: ["-u", "", "-p", "", "--asreproast", "{outdir}/asrep_nopreauth.txt"],
+         note: "AS-REP roast without creds (accounts missing Kerberos pre-auth)."}
+      - {id: mssql_enum, protocol: mssql, kind: enum, args: []}
+      - {id: ftp_anon, protocol: ftp, kind: login, args: ["-u", "anonymous", "-p", ""]}
+      - {id: nfs_shares, protocol: nfs, kind: enum, args: ["--shares"]}
+      - {id: rdp_screenshot_nonla, protocol: rdp, kind: enum, args: ["-u", "", "-p", "", "--screenshot"]}
+
+  - name: spray
+    description: Validate the supplied credentials across protocols
+    requires_creds: true
+    active: false
+    checks:
+      - {id: smb_login, protocol: smb, kind: login, args: []}
+      - {id: winrm_login, protocol: winrm, kind: login, args: []}
+      - {id: mssql_login, protocol: mssql, kind: login, args: ["--windows-auth"]}
+      - {id: rdp_login, protocol: rdp, kind: login, args: []}
+      - {id: ssh_login, protocol: ssh, kind: login, args: []}
+      - {id: ftp_login, protocol: ftp, kind: login, args: []}
+      - {id: wmi_login, protocol: wmi, kind: login, args: []}
+      - {id: ldap_login, protocol: ldap, kind: login, args: []}
+
+  - name: enum-auth
+    description: Authenticated enumeration with validated credentials
+    requires_creds: true
+    active: false
+    checks:
+      - {id: smb_shares_auth, protocol: smb, kind: enum, args: ["--shares"]}
+      - {id: smb_users_auth, protocol: smb, kind: enum, args: ["--users"]}
+      - {id: smb_groups_auth, protocol: smb, kind: enum, args: ["--groups"]}
+      - {id: smb_loggedon, protocol: smb, kind: enum, args: ["--loggedon-users"]}
+      - {id: smb_sessions, protocol: smb, kind: enum, args: ["--sessions"]}
+      - {id: smb_gpp_password, protocol: smb, kind: loot, args: ["-M", "gpp_password"]}
+      - {id: smb_gpp_autologin, protocol: smb, kind: loot, args: ["-M", "gpp_autologin"]}
+      - {id: ldap_kerberoast, protocol: ldap, kind: loot, args: ["--kerberoasting", "{outdir}/kerberoast.txt"]}
+      - {id: ldap_asreproast, protocol: ldap, kind: loot, args: ["--asreproast", "{outdir}/asreproast.txt"]}
+      - {id: ldap_laps, protocol: ldap, kind: loot, args: ["-M", "laps"]}
+      - {id: ldap_adcs, protocol: ldap, kind: enum, args: ["-M", "adcs"]}
+      - {id: ldap_find_delegation, protocol: ldap, kind: enum, args: ["--find-delegation"]}
+      - {id: ldap_admin_count, protocol: ldap, kind: enum, args: ["--admin-count"]}
+      - {id: ldap_desc_users, protocol: ldap, kind: loot, args: ["-M", "get-desc-users"]}
+
+  - name: active
+    description: "LOUD / potentially disruptive: vuln checks, secrets dumping (opt-in with --active)"
+    requires_creds: false
+    active: true
+    checks:
+      # Vulnerability *detection* only. napExec never auto-exploits.
+      - {id: vuln_zerologon, protocol: smb, kind: vuln, args: ["-M", "zerologon"],
+         note: "Detection only. Exploiting Zerologon resets the DC machine password."}
+      - {id: vuln_nopac, protocol: smb, kind: vuln, args: ["-M", "nopac"]}
+      - {id: vuln_ms17010, protocol: smb, kind: vuln, args: ["-M", "ms17-010"]}
+      - {id: vuln_printnightmare, protocol: smb, kind: vuln, args: ["-M", "printnightmare"]}
+      - {id: vuln_smbghost, protocol: smb, kind: vuln, args: ["-M", "smbghost"]}
+      - {id: vuln_coerce_plus, protocol: smb, kind: vuln, args: ["-M", "coerce_plus"],
+         note: "Checks PetitPotam/PrinterBug/DFSCoerce/ShadowCoerce exposure."}
+      - {id: vuln_webdav, protocol: smb, kind: vuln, args: ["-M", "webdav"]}
+      # Secrets dumping needs admin; requires creds too.
+      - {id: dump_sam, protocol: smb, kind: dump, requires_creds: true, args: ["--sam"]}
+      - {id: dump_lsa, protocol: smb, kind: dump, requires_creds: true, args: ["--lsa"]}

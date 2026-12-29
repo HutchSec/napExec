@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "napexec"
+version = "0.2.0"
+description = "napExec - a NetExec (nxc) automation orchestrator that runs phased checks across every protocol and reports what worked."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "BSD-2-Clause" }
+authors = [{ name = "napExec contributors" }]
+keywords = ["netexec", "nxc", "pentest", "active-directory", "automation"]
+dependencies = [
+    "PyYAML>=5.4",
+    "rich>=12.0",
+]
+
+[project.urls]
+"NetExec (upstream tool)" = "https://github.com/Pennyw0rth/NetExec"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0", "ruff>=0.1"]
+
+[project.scripts]
+napexec = "napexec.cli:main"
+napexec-relay = "napexec.relay:main"
+napexec-bloodhound = "napexec.bloodhound:main"
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+lint.select = ["E", "F", "W", "I"]
+lint.ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools]
+packages = ["napexec"]
+
+[tool.setuptools.package-data]
+napexec = ["checks.yaml"]

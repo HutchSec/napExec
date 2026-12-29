@@ -1,0 +1,5 @@
+# One username per line.
+jdoe
+asmith
+svc_sql
+Administrator
