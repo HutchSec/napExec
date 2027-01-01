@@ -88,6 +88,9 @@ def build_parser() -> argparse.ArgumentParser:
     safe.add_argument("--jitter", default="", help="nxc --jitter value between attempts")
 
     run = p.add_argument_group("execution")
+    run.add_argument("--quick", action="store_true",
+                     help="only test service auth/admin (spray phase); print to screen, "
+                          "write no files")
     run.add_argument("--nxc-path", default="nxc", help="path to the nxc binary")
     run.add_argument("--threads", type=int, default=5, help="concurrent checks")
     run.add_argument("--timeout", type=int, default=300, help="per-check timeout (s)")
@@ -161,6 +164,14 @@ def main(argv: list[str] | None = None) -> int:
         else None
     )
 
+    # --quick: only validate auth/admin across services, print to screen, no files
+    if args.quick:
+        if not have_creds:
+            raise SystemExit("--quick validates credentials across services; "
+                             "supply -u with -p/-H (or -k).")
+        args.phases = "spray"
+        args.bloodhound = False
+
     runner = NxcRunner(
         nxc_path=args.nxc_path,
         timeout=args.timeout,
@@ -177,12 +188,14 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
         return 2
 
-    os.makedirs(args.output, exist_ok=True)
+    if not args.quick:
+        os.makedirs(args.output, exist_ok=True)
+    out_desc = "screen only (quick)" if args.quick else f"{args.output}/"
     print(f"[*] targets={len(targets)} (~{count_hosts(targets)} hosts)  "
           f"creds={'yes' if have_creds else 'no'}  "
-          f"output={args.output}", file=sys.stderr)
+          f"output={out_desc}", file=sys.stderr)
 
-    agg = Aggregator(workspace=args.workspace, use_db=not args.no_db)
+    agg = Aggregator(workspace=args.workspace, use_db=not args.no_db and not args.quick)
     phases = _select_phases(plan, args.phases)
 
     for phase in phases:
@@ -225,17 +238,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.bloodhound and not args.dry_run:
         _run_bloodhound(agg, single_cred, targets, args)
 
-    # enrich from nxc's own DB, then report
-    agg.enrich_from_db()
+    # enrich from nxc's own DB (skipped in quick mode), then report
+    if not args.quick:
+        agg.enrich_from_db()
     summary = agg.summary
 
-    if not args.dry_run:
-        print_console(summary)
-        written = write_all(summary, args.output)
-        print(f"\n[*] reports written: {', '.join(os.path.basename(w) for w in written)} "
-              f"-> {args.output}/", file=sys.stderr)
-    else:
+    if args.dry_run:
         print("[*] dry-run complete (no checks executed).", file=sys.stderr)
+    else:
+        print_console(summary)
+        if args.quick:
+            print("\n[*] quick mode: screen only, no files written.", file=sys.stderr)
+        else:
+            written = write_all(summary, args.output)
+            print(f"\n[*] reports written: {', '.join(os.path.basename(w) for w in written)} "
+                  f"-> {args.output}/", file=sys.stderr)
 
     return 0
 
