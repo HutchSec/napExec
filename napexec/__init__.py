@@ -10,5 +10,5 @@ to the `nxc` binary you already have installed and parses its results. Use it
 only against systems you are explicitly authorized to test.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __all__ = ["__version__"]

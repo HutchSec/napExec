@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "napexec"
-version = "0.2.0"
+version = "0.3.0"
 description = "napExec - a NetExec (nxc) automation orchestrator that runs phased checks across every protocol and reports what worked."
 readme = "README.md"
 requires-python = ">=3.9"

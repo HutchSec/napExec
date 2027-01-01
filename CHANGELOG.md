@@ -3,6 +3,14 @@
 All notable changes to napExec are documented here. This project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2027-01-01
+
+### Added
+- `--quick`: validate the supplied credentials against every service and flag
+  local-admin (`Pwn3d!`), printing results straight to the screen. Runs only
+  the `spray` phase, writes no report files, creates no output directory, and
+  skips BloodHound and the nxc DB read. The lockout governor still applies.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

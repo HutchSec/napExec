@@ -46,6 +46,9 @@ pip install .                       # installs the `napexec` command
 # Preview exactly what would run (no execution) — always start here:
 napexec -t examples/targets.txt -u jdoe -p 'Winter2025!' -d corp.local --dc-ip 10.10.10.10 --dry-run
 
+# Quick auth/admin check across all services — prints to screen, writes no files:
+napexec -t targets.txt -u jdoe -p 'Winter2025!' -d corp.local --quick
+
 # Unauthenticated enumeration only:
 napexec -t 10.10.10.0/24 --phases enum -o engagement-out
 
